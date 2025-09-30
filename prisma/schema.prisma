@@ -1,0 +1,153 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Teams dimension table
+model Team {
+  id          Int      @id @default(autoincrement())
+  teamId      Int      @unique @map("team_id") // External ID from CFBD API
+  school      String
+  conference  String?
+  mascot      String?
+  color       String?
+  altColor    String?  @map("alt_color")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  homeGames   Game[]   @relation("HomeTeam")
+  awayGames   Game[]   @relation("AwayTeam")
+  gameStats   TeamGameStats[]
+
+  @@map("teams")
+  @@index([school])
+}
+
+// Games fact table
+model Game {
+  id            Int      @id @default(autoincrement())
+  gameId        Int      @unique @map("game_id") // External ID from CFBD API
+  season        Int
+  week          Int
+  seasonType    String   @map("season_type") // regular, postseason
+  date          DateTime
+
+  homeTeamId    Int      @map("home_team_id")
+  homeTeam      Team     @relation("HomeTeam", fields: [homeTeamId], references: [teamId])
+  homeScore     Int?     @map("home_score")
+
+  awayTeamId    Int      @map("away_team_id")
+  awayTeam      Team     @relation("AwayTeam", fields: [awayTeamId], references: [teamId])
+  awayScore     Int?     @map("away_score")
+
+  venue         String?
+  neutralSite   Boolean  @default(false) @map("neutral_site")
+  conferenceGame Boolean @default(false) @map("conference_game")
+  completed     Boolean  @default(false)
+
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  gameStats     TeamGameStats[]
+
+  @@map("games")
+  @@index([season, week])
+  @@index([date])
+  @@index([homeTeamId])
+  @@index([awayTeamId])
+}
+
+// Team game statistics (one row per team per game)
+model TeamGameStats {
+  id                Int      @id @default(autoincrement())
+  gameId            Int      @map("game_id")
+  game              Game     @relation(fields: [gameId], references: [gameId])
+
+  teamId            Int      @map("team_id")
+  team              Team     @relation(fields: [teamId], references: [teamId])
+
+  // Basic stats
+  points            Int?
+  totalYards        Int?     @map("total_yards")
+  yardsPerPlay      Float?   @map("yards_per_play")
+
+  // Advanced metrics
+  successRate       Float?   @map("success_rate")
+  offensivePPA      Float?   @map("offensive_ppa")
+  defensivePPA      Float?   @map("defensive_ppa")
+  explosiveness     Float?
+
+  // Rushing
+  rushingAttempts   Int?     @map("rushing_attempts")
+  rushingYards      Int?     @map("rushing_yards")
+  rushingTDs        Int?     @map("rushing_tds")
+
+  // Passing
+  passingAttempts   Int?     @map("passing_attempts")
+  passingYards      Int?     @map("passing_yards")
+  passingTDs        Int?     @map("passing_tds")
+  completions       Int?
+  interceptions     Int?
+
+  // Turnovers
+  turnovers         Int?
+  fumblesLost       Int?     @map("fumbles_lost")
+
+  // Penalties
+  penalties         Int?
+  penaltyYards      Int?     @map("penalty_yards")
+
+  // Third/Fourth down
+  thirdDownAttempts Int?     @map("third_down_attempts")
+  thirdDownConversions Int?  @map("third_down_conversions")
+  fourthDownAttempts Int?    @map("fourth_down_attempts")
+  fourthDownConversions Int? @map("fourth_down_conversions")
+
+  // Possession
+  possessionTime    Int?     @map("possession_time") // seconds
+
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  @@unique([gameId, teamId])
+  @@map("team_game_stats")
+  @@index([teamId])
+}
+
+// Query history (user-scoped)
+model QueryHistory {
+  id            String   @id @default(cuid())
+  userId        String   @map("user_id")
+
+  prompt        String
+  generatedSQL  String   @map("generated_sql")
+  explanation   String?
+
+  executedAt    DateTime @default(now()) @map("executed_at")
+  runtime       Int?     // milliseconds
+  rowCount      Int?     @map("row_count")
+
+  saved         Boolean  @default(false)
+  name          String?
+
+  @@map("query_history")
+  @@index([userId, executedAt])
+  @@index([saved])
+}
+
+// User rate limits
+model UserRateLimit {
+  id              String   @id @default(cuid())
+  userId          String   @unique @map("user_id")
+
+  generationCount Int      @default(0) @map("generation_count")
+  queryCount      Int      @default(0) @map("query_count")
+
+  resetAt         DateTime @map("reset_at")
+
+  @@map("user_rate_limits")
+}

@@ -1,0 +1,55 @@
+{
+  "hosting": {
+    "public": "out",
+    "ignore": [
+      "firebase.json",
+      "**/.*",
+      "**/node_modules/**"
+    ],
+    "rewrites": [
+      {
+        "source": "/api/nl2sql/generate",
+        "function": "nl2sqlGenerate"
+      },
+      {
+        "source": "/api/query/execute",
+        "function": "queryExecute"
+      },
+      {
+        "source": "/api/schema",
+        "function": "schema"
+      },
+      {
+        "source": "/api/history",
+        "function": "historyGet"
+      },
+      {
+        "source": "/api/history/save",
+        "function": "historySave"
+      },
+      {
+        "source": "/api/health",
+        "function": "health"
+      },
+      {
+        "source": "**",
+        "destination": "/index.html"
+      }
+    ],
+    "headers": [
+      {
+        "source": "**/*.@(js|css)",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=31536000, immutable"
+          }
+        ]
+      }
+    ]
+  },
+  "functions": {
+    "source": "functions",
+    "runtime": "nodejs20"
+  }
+}
